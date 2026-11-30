@@ -67,7 +67,7 @@ export default class DrawGridPlugin {
     this.gridData = _GridData();
     this.scale = 0;
     this.resultType = 'heatmap';
-    this.gridResultFormat = 'PNG';
+    this.gridResultFormat = 'RGB';
     this.canvas = null;
   }
 
@@ -293,7 +293,7 @@ export default class DrawGridPlugin {
 
   initializeCellFilling(gd, col, row) {
     const level = this.overlayLevel ? this.overlayLevel : 0.2;
-    const fill = `rgba(0, 0, 200, ${level}`;
+    const fill = `rgba(0, 0, 200, ${level})`;
     return new Array(col)
       .fill()
       .map(() => new Array(row).fill(fill));
@@ -329,11 +329,15 @@ export default class DrawGridPlugin {
     if (typeof result !== 'undefined' && result !== null && gd.id !== null) {
       for (let nh = 0; nh < row; nh++) {
         for (let nw = 0; nw < col; nw++) {
-          const index = nw + nh * col + 1;
-          fillingMatrix[nw][nh] = this.heatMapColorForValue(
-            gd,
-            result[index][1]
+          const index = Number(
+            this.countCells(gd.cellCountFun || 'zig-zag', nh, nw, row, col)
           );
+          if (result[index] && result[index][1]) {
+            fillingMatrix[nw][nh] = this.heatMapColorForValue(
+              gd,
+              result[index][1]
+            );
+          }
         }
       }
     }
@@ -617,12 +621,12 @@ export default class DrawGridPlugin {
    */
   saveGrid(_gd) {
     const gd = { ..._gd };
-
-    gd.screenCoord[0] = gd.screenCoord[0] / this.scale;
-    gd.screenCoord[1] = gd.screenCoord[1] / this.scale;
-    gd.width /= this.scale;
-    gd.height /= this.scale;
-
+    if (gd.id === null) {
+      gd.screenCoord[0] = gd.screenCoord[0] / this.scale;
+      gd.screenCoord[1] = gd.screenCoord[1] / this.scale;
+      gd.width /= this.scale;
+      gd.height /= this.scale;
+    }
     return gd;
   }
 
