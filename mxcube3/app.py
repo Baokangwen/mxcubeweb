@@ -375,6 +375,8 @@ class MXCUBEApplication:
 
         for logger_name, logger in _loggers.items():
             if logger_name in enabled_logger_list:
+                if logger_name == "user_logger":
+                 logger.setLevel(logging.INFO)
                 logger.addHandler(custom_log_handler)
                 logger.addHandler(stdout_log_handler)
 
