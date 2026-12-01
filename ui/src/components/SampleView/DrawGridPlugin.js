@@ -594,13 +594,45 @@ export default class DrawGridPlugin {
 
   getClickedCell(shapeGroup, clickPoint) {
     let cell = null;
-
+    let minDist = Infinity;
+  
     shapeGroup.forEachObject((obj) => {
-      if (obj.get('type') === 'ellipse' && obj.containsPoint(clickPoint, null, true)) {
-        cell = obj;
+      if (obj.get('type') === 'ellipse') {
+        const center = fabric.util.transformPoint(
+          new fabric.Point(0, 0),
+          obj.calcTransformMatrix()
+        );
+        const halfW = (obj.width * obj.scaleX * (shapeGroup.scaleX || 1)) / 2;
+        const halfH = (obj.height * obj.scaleY * (shapeGroup.scaleY || 1)) / 2;
+  
+        if (
+          Math.abs(clickPoint.x - center.x) <= halfW &&
+          Math.abs(clickPoint.y - center.y) <= halfH
+        ) {
+          cell = obj;
+          cell._canvasCenter = center;
+        }
       }
     });
-
+  
+    // 若右键点在相邻圆形格子的缝隙处，自动吸附到最近的格子中心
+    if (!cell) {
+      shapeGroup.forEachObject((obj) => {
+        if (obj.get('type') === 'ellipse') {
+          const center = fabric.util.transformPoint(
+            new fabric.Point(0, 0),
+            obj.calcTransformMatrix()
+          );
+          const dist = Math.hypot(clickPoint.x - center.x, clickPoint.y - center.y);
+          if (dist < minDist) {
+            minDist = dist;
+            cell = obj;
+            cell._canvasCenter = center;
+          }
+        }
+      });
+    }
+  
     return cell;
   }
 

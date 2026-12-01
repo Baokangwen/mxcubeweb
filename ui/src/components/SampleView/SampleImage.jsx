@@ -298,14 +298,19 @@ export default class SampleImage extends React.Component {
   getGridCellCenter(gridGroup, clickPoint) {
     const cell = this.drawGridPlugin.getClickedCell(gridGroup, clickPoint);
     let cellCenter = [];
-
-    if (cell) {
+  
+    if (cell && cell._canvasCenter) {
+      cellCenter = [
+        cell._canvasCenter.x / this.props.imageRatio,
+        cell._canvasCenter.y / this.props.imageRatio,
+      ];
+    } else if (cell) {
       cellCenter = [
         (cell.aCoords.tl.x + cell.width / 2) / this.props.imageRatio,
         (cell.aCoords.tl.y + cell.height / 2) / this.props.imageRatio,
       ];
     }
-
+  
     return cellCenter;
   }
 
