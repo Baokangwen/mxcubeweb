@@ -212,8 +212,12 @@ export default class DrawGridPlugin {
       this.snapToGrid = snapToGrid;
       this.drawing = true;
       this.gridSaved = false;
-      this.gridData.screenCoord[0] = options.e.layerX;
-      this.gridData.screenCoord[1] = options.e.layerY;
+      this.canvas = canvas;
+      canvas.selection = false; // 禁用 Fabric 默认的蓝色框选
+
+      // 改用 Fabric 统一坐标系，避免页面缩放/滚动导致起点错位
+      const pointer = canvas.getPointer(options.e);
+      this.gridData.screenCoord = [pointer.x, pointer.y];
     }
   }
 
@@ -293,7 +297,8 @@ export default class DrawGridPlugin {
 
   initializeCellFilling(gd, col, row) {
     const level = this.overlayLevel ? this.overlayLevel : 0.2;
-    const fill = `rgba(0, 0, 200, ${level})`;
+    // const fill = `rgba(0, 0, 200, ${level})`;
+    const fill = 'rgba(0, 0, 0, 0)';
     return new Array(col)
       .fill()
       .map(() => new Array(row).fill(fill));
@@ -605,6 +610,9 @@ export default class DrawGridPlugin {
   endDrawing() {
     if (this.drawing) {
       this.drawing = false;
+      if (this.canvas) {
+        this.canvas.selection = true; // 画完后恢复画布选择功能
+      }
     }
   }
 
@@ -620,7 +628,11 @@ export default class DrawGridPlugin {
    * Save a grid, reset any scaling to original scale
    */
   saveGrid(_gd) {
-    const gd = { ..._gd };
+    // 拷贝 screenCoord 数组，防止原地修改污染当前画布坐标
+    const gd = {
+      ..._gd,
+      screenCoord: [..._gd.screenCoord],
+    };
     if (gd.id === null) {
       gd.screenCoord[0] = gd.screenCoord[0] / this.scale;
       gd.screenCoord[1] = gd.screenCoord[1] / this.scale;
