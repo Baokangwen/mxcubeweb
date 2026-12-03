@@ -2462,6 +2462,8 @@ class Queue(ComponentBase):
             total = float(dc.acquisitions[0].acquisition_parameters.num_images) * 2
             progress = pdata / total
         else:
+            if not hasattr(node, "acquisitions") or not node.acquisitions:
+                return 0
             total = float(node.acquisitions[0].acquisition_parameters.num_images)
             progress = pdata / total
 
