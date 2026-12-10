@@ -472,14 +472,21 @@ export default class DrawGridPlugin {
       }
     }
 
+    const isXrayCentring = Boolean(
+      (gridData.name && gridData.name.startsWith('XrayCentring')) ||
+      (gridData.label && gridData.label.startsWith('XrayCentring'))
+    );
+    const outlineColor = isXrayCentring ? '#ff0000' : color;
+
     shapes.push(new fabric.Rect({
       left,
       top,
       width,
       height,
       fill: 'rgba(0,0,0,0)',
-      strokeDashArray: outlineStrokeArray,
-      stroke: color,
+      strokeDashArray: isXrayCentring ? null : outlineStrokeArray,
+      stroke: outlineColor,
+      strokeWidth: isXrayCentring ? 2 : 1,
       hasControls: false,
       selectable: true,
       hoverCursor: 'pointer'
@@ -489,7 +496,7 @@ export default class DrawGridPlugin {
       shapes.push(new fabric.Text(gridData.name, {
         left: left + width,
         top: top - 20,
-        fill: color,
+        fill: outlineColor,
         fontFamily: 'Helvetica',
         fontSize: 18
       }));

@@ -127,15 +127,21 @@ class SampleView(ComponentBase):
             "update_pixels_per_mm", {"pixelsPerMm": ppm}, namespace="/hwr"
         )
 
-    def _emit_shapes_updated(self):
+    def _emit_shapes_updated(self, *args, **kwargs):
         shape_dict = {}
 
         for shape in HWR.beamline.sample_view.get_shapes():
             _s = to_camel(shape.as_dict())
             shape_dict.update({shape.id: _s})
+            if _s.get("t") == "G":
+                self.app.server.emit(
+                    "grid_result_available", {"shape": _s}, namespace="/hwr"
+                )
 
+        logging.getLogger("HWR.MX3").info(
+            f"[XrayCentring] emit update_shapes & grid: {list(shape_dict.keys())}"
+        )
         self.app.server.emit("update_shapes", {"shapes": shape_dict}, namespace="/hwr")
-
     def centring_clicks_left(self):
         return self._click_limit - self._click_count
 
