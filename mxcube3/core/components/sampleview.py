@@ -132,6 +132,8 @@ class SampleView(ComponentBase):
 
         for shape in HWR.beamline.sample_view.get_shapes():
             _s = to_camel(shape.as_dict())
+            if getattr(shape, "_force_hidden", False):
+                _s["state"] = "HIDDEN"
             shape_dict.update({shape.id: _s})
             if _s.get("t") == "G":
                 self.app.server.emit(
