@@ -234,6 +234,8 @@ class SampleChanger(ComponentBase):
                 )
                 logging.getLogger("user_level_log").info(msg)
                 print("sc.get_loaded_sample()", sc.get_loaded_sample())
+                if hasattr(sc, "wait_ready"):
+                 sc.wait_ready(timeout=120)
                 if not sc.get_loaded_sample():
                     res = sc.load(sample["sampleID"], wait=True)
                 # 已经上样的样品与即将上样的样品不一样，需要exchange
@@ -334,7 +336,7 @@ class SampleChanger(ComponentBase):
         if sc.count >= 30:  # 节省商业用户时间
             sc.count = 0
             # 如果计数到16但是没有发现上颗样品，说明被umount掉了，此时不执行unmount函数
-            if sc.get_loaded_sample == None:
+            if sc.get_loaded_sample() is None:
                 pass
             else:
                 # 获取先前上样样品,并做格式转换
@@ -546,6 +548,16 @@ def queue_mount_sample(view, data_model, centring_done_cb, async_result):
     else:
         signals.loaded_sample_changed(sample_mount_device.get_loaded_sample())
         logging.getLogger("user_level_log").info("Sample loaded")
+        if getattr(sample_mount_device, "__TYPE__", None) in (
+            "Flex",
+            "Marvin",
+            "PlateManipulator",
+            "Mockup",
+        ):
+            logging.getLogger("user_level_log").info(
+                "[AutoMount] Flex sample loaded, skipping manual 3-click centring"
+            )
+            return
         dm = HWR.beamline.diffractometer
         if dm is not None:
             try:
@@ -580,6 +592,17 @@ def queue_mount_sample(view, data_model, centring_done_cb, async_result):
                 centring_result = async_result.get()
                 if centring_result["valid"]:
                     logging.getLogger("user_level_log").info("Centring done !")
+                    signals.loaded_sample_changed(sample_mount_device.get_loaded_sample())
+                    logging.getLogger("user_level_log").info("Sample loaded")
+                    if hasattr(sample_mount_device, "__TYPE__"):
+                        if sample_mount_device.__TYPE__ in (
+                            "Flex",
+                            "Marvin",
+                            "PlateManipulator",
+                            "Mockup",
+                        ):
+                            return
+                    dm = HWR.beamline.diffractometer
                 else:
                     if centring_method == queue_entry.CENTRING_METHOD.FULLY_AUTOMATIC:
                         raise queue_entry.QueueSkippEntryException(
