@@ -330,11 +330,11 @@ class BaseUserManager(ComponentBase):
                 nickname=user,
                 session_id=sid,
                 selected_proposal=selected_proposal,
-                limsdata=json.dumps(lims_data),
+                limsdata=json.dumps(lims_data, default=str),
                 roles=self._get_configured_roles(user),
             )
         else:
-            _u.limsdata = json.dumps(lims_data)
+            _u.limsdata = json.dumps(lims_data, default=str)
             # _u.session_id = sid
             # _u.last_request_timestamp = datetime.datetime.now()
             user_datastore.append_roles(_u, self._get_configured_roles(user))
