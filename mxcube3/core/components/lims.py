@@ -146,6 +146,12 @@ class Lims(ComponentBase):
         # prefix. So we strip those before setting the actual base_prefix.
         params["prefix"] = self.strip_prefix(path_template, params["prefix"])
 
+        # Pilatus camserver forbids ':' and spaces in directory/file names
+        if params.get("subdir"):
+            params["subdir"] = str(params["subdir"]).replace(":", "-").replace(" ", "_")
+        if params.get("prefix"):
+            params["prefix"] = str(params["prefix"]).replace(":", "-").replace(" ", "_")
+
     def strip_prefix(self, pt, prefix):
         """
         Strips the reference, wedge and mad prefix from a given prefix. For example

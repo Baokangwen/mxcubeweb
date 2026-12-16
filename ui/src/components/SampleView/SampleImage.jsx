@@ -887,8 +887,12 @@ export default class SampleImage extends React.Component {
     // Grids already defined (drawn)
     Object.values(grids).forEach((gd) => {
       let gridData = { ...gd };
+      const isXrayCentring = Boolean(
+        (gridData.name && gridData.name.startsWith('XrayCentring')) ||
+        (gridData.label && gridData.label.startsWith('XrayCentring'))
+      );
 
-      if (!this.props.busy && gridData.state !== 'HIDDEN') {
+      if ((!this.props.busy || isXrayCentring) && gridData.state !== 'HIDDEN') {
         this.drawGridPlugin.setScale(imageRatio);
         gridData = this.drawGridPlugin.setPixelsPerMM(pixelsPerMm, gridData);
         fabricSelectables.push(

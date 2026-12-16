@@ -97,7 +97,7 @@ export default class QueueControl extends React.Component {
         className={option.class}
         variant=''
         size="sm"
-        onClick={option.action}
+        onClick={() => option.action && option.action()}
         key={option.key}
       >
         {option.text}
@@ -111,7 +111,7 @@ export default class QueueControl extends React.Component {
         className={option.class}
         variant=''
         size="sm"
-        onClick={option.action}
+        onClick={() => option.action && option.action()}
         key={option.key}
       >
         {option.text}
