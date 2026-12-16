@@ -2390,7 +2390,7 @@ class Queue(ComponentBase):
         )
 
         HWR.beamline.queue_manager.connect(
-            "queue_stopped", signals.queue_execution_finished
+            "queue_stopped", signals.queue_execution_stopped_cleanup
         )
 
         HWR.beamline.queue_manager.connect(
@@ -2501,16 +2501,19 @@ class Queue(ComponentBase):
             # supplied in the call
             # get_auto_mount_sample 对应UI界面勾选的automount选项
             if not self.get_auto_mount_sample():
+                self.app._auto_unload_on_finish = False
                 if sid:
                     self.execute_entry_with_id(sid)
             else:
                 # Making sure all sample entries are enabled before running the
                 # queue self.app.queue.enable_sample_entries(queue["sample_order"],
                 # True)
+                self.app._auto_unload_on_finish = True
                 HWR.beamline.queue_manager.set_pause(False)
                 HWR.beamline.queue_manager.execute()
 
         except Exception as ex:
+            self.app._auto_unload_on_finish = False
             logging.getLogger("MX3.HWR").debug("[QUEUE] exception happened during Queue starting, e: ",ex)
             signals.queue_execution_failed(ex)
         else:

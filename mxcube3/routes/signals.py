@@ -359,7 +359,59 @@ def queue_execution_started(entry, queue_state=None):
     server.emit("queue", msg, namespace="/hwr")
 
 
+def _auto_unload_last_sample():
+    import gevent
+    from mxcubecore import HardwareRepository as HWR
+
+    gevent.sleep(1.0)
+    try:
+        if getattr(HWR.beamline.queue_manager, "_running", False):
+            return
+        if getattr(HWR.beamline.queue_manager, "_is_stopped", False):
+            return
+        if not mxcube.queue.get_auto_mount_sample():
+            return
+
+        sc = getattr(HWR.beamline, "sample_changer", None)
+        if sc is None:
+            return
+
+        loaded = sc.get_loaded_sample()
+        if loaded is None:
+            logging.getLogger("MX3.HWR").info(
+                "[AutoUnload] 测角仪上无已加载样品，跳过自动卸样"
+            )
+            return
+
+        location = loaded.get_address() if hasattr(loaded, "get_address") else None
+        if not location or location == "Manual":
+            logging.getLogger("MX3.HWR").info(
+                "[AutoUnload] 当前为手动上样或无有效仓位，跳过自动卸样"
+            )
+            return
+
+        msg = f"[AutoUnload] 队列全部完成，自动卸载最后一个样品 {location} 回液氮罐..."
+        logging.getLogger("MX3.HWR").info(msg)
+        logging.getLogger("user_level_log").info(msg)
+
+        sc_comp = getattr(mxcube, "sample_changer", None)
+        if sc_comp is not None and hasattr(sc_comp, "unmount_current"):
+            sc_comp.unmount_current()
+        else:
+            sc.unload(location, wait=False)
+    except Exception:
+        logging.getLogger("MX3.HWR").exception("[AutoUnload] 自动卸样执行失败")
+
+
+def queue_execution_stopped_cleanup(entry=None, queue_state=None):
+    mxcube._auto_unload_on_finish = False
+    queue_execution_finished(entry, queue_state=queue_state)
+
+
 def queue_execution_finished(entry, queue_state=None):
+    import gevent
+    from mxcubecore import HardwareRepository as HWR
+
     state = queue_state if queue_state else mxcube.queue.queue_exec_state()
     msg = {"Signal": state, "Message": "Queue execution stopped"}
 
@@ -367,6 +419,15 @@ def queue_execution_finished(entry, queue_state=None):
     mxcube.TEMP_DISABLED = []
 
     server.emit("queue", msg, namespace="/hwr")
+
+    should_auto_unload = getattr(mxcube, "_auto_unload_on_finish", False)
+    mxcube._auto_unload_on_finish = False
+    if (
+        should_auto_unload
+        and mxcube.queue.get_auto_mount_sample()
+        and not getattr(HWR.beamline.queue_manager, "_is_stopped", False)
+    ):
+        gevent.spawn(_auto_unload_last_sample)
 
 
 def queue_execution_stopped(*args):
