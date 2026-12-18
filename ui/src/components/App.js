@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { connect, useSelector } from 'react-redux';
 import { BrowserRouter as Router, Routes, Route, useLocation, Outlet, Navigate } from 'react-router-dom';
 import { serverIO } from '../serverIO';
@@ -15,34 +15,32 @@ import HelpContainer from '../containers/HelpContainer';
 import Main from './Main';
 import LoadingScreen from '../components/LoadingScreen/LoadingScreen';
 
-function PrivateOutlet() {
-  const loggedIn = useSelector((state) => state.login.loggedIn);
-  const inControl = useSelector(
-    (state) => state.login.user && state.login.user.inControl
-  );
-  const location = useLocation();
+function requireAuth() {
+  store.dispatch(getLoginInfo()).then(() => {
+    const login = store.getState().login;
 
-  useEffect(() => {
-    if (loggedIn && !serverIO.initialized) {
-      store.dispatch(startSession(inControl));
+    if (login.loggedIn) {
+      store.dispatch(startSession(login.user.inControl));
+    }
+
+    if (login.loggedIn && !serverIO.initialized) {
       serverIO.listen(store);
       serverIO.connectStateSocket(statePersistor);
     }
-  }, [loggedIn, inControl]);
+  });
+}
 
-  return loggedIn ? (
-    <Outlet />
-  ) : (
-    <Navigate to="/login" state={{ from: location }} replace />
-  );
+function PrivateOutlet() {
+  const loggedIn = useSelector((state) => state.login.loggedIn);
+  const location = useLocation();
+  requireAuth();
+  return loggedIn ? <Outlet /> : <Navigate to="/login" state={{ from: location }} replace />;
 }
 
 class App extends React.Component {
-  componentDidMount() {
-    store.dispatch(getLoginInfo());
-  }
-
   render() {
+    requireAuth();
+
     if (this.props.loggedIn === null) {
       return (<LoadingScreen />);
     }

@@ -108,27 +108,16 @@ class ServerIO {
 
   disconnect() {
     this.connected = false;
-    this.initialized = false;
-    if (this.hwrSocket) {
-      this.hwrSocket.disconnect();
-    }
-    if (this.loggingSocket) {
-      this.loggingSocket.disconnect();
-    }
-    if (this.uiStateSocket) {
-      this.uiStateSocket.disconnect();
-    }
-    if (this.refreshInterval) {
-      clearInterval(this.refreshInterval);
-      this.refreshInterval = null;
-    }
+    this.hwrSocket.disconnect();
+    this.loggingSocket.disconnect();
+    clearInterval(this.refreshSession)
   }
 
   listen(store) {
     this.initialized = true;
     this.dispatch = store.dispatch;
 
-    this.refreshInterval = setInterval(this.refreshSession, 50000);
+    setInterval(this.refreshSession, 50000)
 
     this.hwrSocket = io.connect(
       `//${document.domain}:${window.location.port}/hwr`
