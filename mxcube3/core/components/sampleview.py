@@ -342,16 +342,27 @@ class SampleView(ComponentBase):
     
                         # We also store the center of the grid
                         if t == "G":
-                            # coords for the center of the grid
+                            # cell_width / cell_height 单位为 um，需按 pixels_per_mm 换算为屏幕像素偏移
+                            ppm_x, ppm_y = shape_data["pixels_per_mm"]
+                            cell_tw_mm = (
+                                float(shape_data["cell_width"])
+                                + float(shape_data.get("cell_h_space") or 0.0)
+                            ) / 1000.0
+                            cell_th_mm = (
+                                float(shape_data["cell_height"])
+                                + float(shape_data.get("cell_v_space") or 0.0)
+                            ) / 1000.0
                             x_c = (
                                 x
                                 + (shape_data["num_cols"] / 2.0)
-                                * shape_data["cell_width"]
+                                * cell_tw_mm
+                                * float(ppm_x)
                             )
                             y_c = (
                                 y
                                 + (shape_data["num_rows"] / 2.0)
-                                * shape_data["cell_height"]
+                                * cell_th_mm
+                                * float(ppm_y)
                             )
                             logging.getLogger("HWR.MX3").info(
                                 f"Calculated Grid Center Screen Coords (x_c, y_c): {x_c}, {y_c}"
