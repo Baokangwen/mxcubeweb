@@ -128,12 +128,23 @@ class BaseUserManager(ComponentBase):
             self.db_set_in_control(current_user, True)
 
         # Set active proposal to that of the active user
+        current_prop = "%s%s" % (
+            HWR.beamline.session.proposal_code or "",
+            HWR.beamline.session.proposal_number or "",
+        )
         for _u in User.query.all():
             if _u.is_authenticated and _u.in_control:
                 if HWR.beamline.lims.loginType.lower() != "user":
-                    self.app.lims.select_proposal(self.app.lims.get_proposal(_u))
-                elif _u.selected_proposal is not None:
-                    self.app.lims.select_proposal(_u.selected_proposal)
+                    target_prop = self.app.lims.get_proposal(_u)
+                else:
+                    target_prop = _u.selected_proposal
+
+                if target_prop and (
+                    new_login
+                    or target_prop.lower() != current_prop.lower()
+                    or not HWR.beamline.session.session_id
+                ):
+                    self.app.lims.select_proposal(target_prop)
 
     def is_inhouse_user(self, user_id):
         # user_id_list = [

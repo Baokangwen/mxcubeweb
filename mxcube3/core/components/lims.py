@@ -176,17 +176,14 @@ class Lims(ComponentBase):
         return prefix
 
     def lims_existing_session(self, login_res):
-        res = False
-
-        try:
-            res = True
-            login_res.get("Session", {})[0].get("session", {}).get(
-                "sessionId", False
-            ) and True
-        except KeyError:
-            res = False
-
-        return res
+        for prop in login_res.get("proposalList", []):
+            try:
+                res = HWR.beamline.lims.get_todays_session(prop, create_session=False)
+                if (res.get("session") or {}).get("sessionId"):
+                    return True
+            except Exception:
+                continue
+        return False
 
     def lims_valid_login(self, login_res):
         return login_res["status"]["code"] == "ok"
@@ -333,12 +330,25 @@ class Lims(ComponentBase):
                 "number", ""
             )
             todays_session = HWR.beamline.lims.get_todays_session(proposal_info)
-            HWR.beamline.session.session_id = todays_session.get("session").get(
-                "sessionId"
-            )
+            new_session = todays_session.get("session") or {}
+            HWR.beamline.session.session_id = new_session.get("sessionId")
 
-            HWR.beamline.session.proposal_id = proposal_info.get("Session")[0].get(
-                "proposalId"
+            if todays_session.get("new_session_flag") and new_session:
+                limsdata = json.loads(current_user.limsdata)
+                for prop in limsdata.get("proposalList", []):
+                    _p = "%s%s" % (
+                        prop.get("Proposal").get("code", "").lower(),
+                        prop.get("Proposal").get("number", ""),
+                    )
+                    if _p == proposal.lower():
+                        prop.setdefault("Session", []).append(new_session)
+                        break
+                current_user.limsdata = json.dumps(limsdata, default=str)
+                proposal_info.setdefault("Session", []).append(new_session)
+
+            HWR.beamline.session.proposal_id = (
+                new_session.get("proposalId")
+                or proposal_info.get("Proposal", {}).get("proposalId")
             )
 
             session["proposal"] = proposal_info
