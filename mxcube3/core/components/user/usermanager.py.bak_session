@@ -29,7 +29,6 @@ class BaseUserManager(ComponentBase):
 
     def get_operator(self):
         user = None
-
         for _u in User.query.all():
             if _u.in_control:
                 user = _u
@@ -45,7 +44,6 @@ class BaseUserManager(ComponentBase):
 
     def get_user(self, username):
         user = None
-
         for _u in User.query.all():
             if _u.username == username:
                 user = _u
@@ -74,6 +72,20 @@ class BaseUserManager(ComponentBase):
         }
 
         self.app.server.emit("observersChanged", data, namespace="/hwr")
+        
+        
+    def deactive_users(self, loginid):
+        for _u in User.query.all():
+            if (
+                _u.username == loginid
+                and _u.last_request_timestamp
+                and (
+                    datetime.datetime.now() - _u.last_request_timestamp
+                ).total_seconds()
+                > 60
+            ):
+                self.app.server.user_datastore.deactivate_user(_u)
+                
 
     def update_active_users(self):
         for _u in User.query.all():
@@ -124,12 +136,13 @@ class BaseUserManager(ComponentBase):
                     self.app.lims.select_proposal(_u.selected_proposal)
 
     def is_inhouse_user(self, user_id):
-        user_id_list = [
-            "%s%s" % (code, number)
-            for (code, number) in HWR.beamline.session.in_house_users
-        ]
+        # user_id_list = [
+        #     "%s%s" % (code, number)
+        #     for (code, number) in HWR.beamline.session.in_house_users
+        # ]
 
-        return user_id in user_id_list
+        # return user_id in user_id_list
+        return True
 
     # Abstract method to be implemented by concrete implementation
     def _login(self, login_id, password):
@@ -293,8 +306,8 @@ class BaseUserManager(ComponentBase):
         sid = flask.session["sid"]
         user_datastore = self.app.server.user_datastore
         username = f"{user}-{str(uuid.uuid4())}"
-        if HWR.beamline.lims.loginType.lower() == "user":
-            username = f"{user}"
+        # if HWR.beamline.lims.loginType.lower() == "user":
+        #     username = f"{user}"
 
         # Make sure that the roles staff and incontrol always
         # exists
@@ -317,11 +330,13 @@ class BaseUserManager(ComponentBase):
                 nickname=user,
                 session_id=sid,
                 selected_proposal=selected_proposal,
-                limsdata=json.dumps(lims_data),
+                limsdata=json.dumps(lims_data, default=str),
                 roles=self._get_configured_roles(user),
             )
         else:
-            _u.limsdata = json.dumps(lims_data)
+            _u.limsdata = json.dumps(lims_data, default=str)
+            # _u.session_id = sid
+            # _u.last_request_timestamp = datetime.datetime.now()
             user_datastore.append_roles(_u, self._get_configured_roles(user))
 
         self.app.server.user_datastore.commit()
@@ -354,7 +369,8 @@ class UserManager(BaseUserManager):
     def _login(self, login_id: str, password: str):
         login_res = self.app.lims.lims_login(login_id, password, create_session=False)
         inhouse = self.is_inhouse_user(login_id)
-
+        print(f"[DEBUG] 登录结果: {login_res}")
+        print(f"[DEBUG] 是否为内部用户: {inhouse}")
         info = {
             "valid": self.app.lims.lims_valid_login(login_res),
             "local": is_local_host(),
@@ -378,8 +394,8 @@ class UserManager(BaseUserManager):
                     )
 
         # Only allow in-house log-in from local host
-        if inhouse and not (inhouse and is_local_host()):
-            raise Exception("In-house only allowed from localhost")
+        # if inhouse and not (inhouse and is_local_host()):
+        #     raise Exception("In-house only allowed from localhost")
 
         # Only allow other users to log-in if they are from the same proposal
         if (
@@ -404,9 +420,12 @@ class UserManager(BaseUserManager):
             raise Exception("Remote access disabled")
 
         # Only allow remote logins with existing sessions
-        if self.app.lims.lims_valid_login(login_res) and is_local_host():
-            if not self.app.lims.lims_existing_session(login_res):
-                login_res = self.app.lims.create_lims_session(login_res)
+        # if self.app.lims.lims_valid_login(login_res) and is_local_host():
+        #     if not self.app.lims.lims_existing_session(login_res):
+        #         login_res = self.app.lims.create_lims_session(login_res)
+        
+        if (self.app.lims.lims_valid_login(login_res) and not self.app.lims.lims_existing_session(login_res)):
+            login_res = self.app.lims.create_lims_session(login_res)       
 
             msg = "[LOGIN] Valid login from local host (%s)" % str(info)
             logging.getLogger("MX3.HWR").info(msg)
@@ -424,3 +443,12 @@ class UserManager(BaseUserManager):
 
     def _signout(self):
         pass
+    def user_logout(self):
+        user = current_user
+        user_datastore = self.app.server.user_datastore
+
+        _u = user_datastore.find_user(username=user.username)
+        _u.active = False
+        user_datastore.put(_u)
+
+        self.app.server.user_datastore.commit()
