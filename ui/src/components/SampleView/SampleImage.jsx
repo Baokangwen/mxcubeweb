@@ -118,11 +118,10 @@ export default class SampleImage extends React.Component {
       this.initJSMpeg();
     }
 
-    if (
-      this.props.width !== prevProps.width ||
-      this.props.videoHash !== prevProps.videoHash
-    ) {
-      this.initJSMpeg(true);
+    if (this.props.videoHash !== prevProps.videoHash) {
+      this.initJSMpeg(Boolean(prevProps.videoHash));
+    } else if (this.props.width !== prevProps.width) {
+      this.initJSMpeg(false);
     }
 
     this.renderSampleView(this.props);
@@ -386,9 +385,15 @@ export default class SampleImage extends React.Component {
     this.canvas.clear();
 
     // Set size of the Image from
-    document.querySelector('#sample-img').style.height = `${h}px`;
-    document.querySelector('#sample-img').style.width = `${w}px`;
-    document.querySelector('#insideWrapper').style.height = `${h}px`;
+    const sampleImg = document.querySelector('#sample-img');
+    if (sampleImg) {
+      sampleImg.style.height = `${h}px`;
+      sampleImg.style.width = `${w}px`;
+    }
+    const insideWrapper = document.querySelector('#insideWrapper');
+    if (insideWrapper) {
+      insideWrapper.style.height = `${h}px`;
+    }
   }
 
   rightClick(e) {
@@ -808,15 +813,18 @@ export default class SampleImage extends React.Component {
   }
 
   initJSMpeg(forceRestart = false) {
-    if (this.props.videoFormat !== 'MPEG1') {
+    if (this.props.videoFormat !== 'MPEG1' || !this.props.videoHash) {
       return;
     }
 
     if (forceRestart && this.player !== null) {
       try {
-        this.player.destroy();
+        this.player.pause();
+        if (this.player.source && this.player.source.destroy) {
+          this.player.source.destroy();
+        }
       } catch {
-        // ignore destroy errors
+        // ignore cleanup errors without removing React-managed canvas
       }
       this.player = null;
     }
@@ -840,9 +848,6 @@ export default class SampleImage extends React.Component {
           protocols: [],
         });
         this.player.play();
-      }
-
-      if (canvas) {
         canvas.src = source;
       }
     }
