@@ -327,13 +327,13 @@ export function getInitialState(userInControl) {
       serverMode
         .then(parse)
         .then((json) => {
-          state.general = json;
+          state.general = Object.assign(state.general || {}, json);
         })
         .catch(notify),
       serverVersion
         .then(parse)
         .then((json) => {
-          state.general = Object.assign(state.general, json);
+          state.general = Object.assign(state.general || {}, json);
         })
         .catch(notify)
     ];

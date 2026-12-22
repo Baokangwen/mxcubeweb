@@ -108,9 +108,17 @@ class ServerIO {
 
   disconnect() {
     this.connected = false;
-    this.hwrSocket.disconnect();
-    this.loggingSocket.disconnect();
-    clearInterval(this.refreshSession)
+    this.initialized = false;
+    if (this.hwrSocket) {
+      this.hwrSocket.disconnect();
+    }
+    if (this.loggingSocket) {
+      this.loggingSocket.disconnect();
+    }
+    if (this.uiStateSocket) {
+      this.uiStateSocket.disconnect();
+    }
+    clearInterval(this.refreshSession);
   }
 
   listen(store) {
