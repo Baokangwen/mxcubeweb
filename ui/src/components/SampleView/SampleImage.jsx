@@ -122,7 +122,7 @@ export default class SampleImage extends React.Component {
       this.props.width !== prevProps.width ||
       this.props.videoHash !== prevProps.videoHash
     ) {
-      this.initJSMpeg();
+      this.initJSMpeg(true);
     }
 
     this.renderSampleView(this.props);
@@ -807,13 +807,27 @@ export default class SampleImage extends React.Component {
     return result;
   }
 
-  initJSMpeg() {
-    if (this.player === null && this.props.videoFormat === 'MPEG1') {
+  initJSMpeg(forceRestart = false) {
+    if (this.props.videoFormat !== 'MPEG1') {
+      return;
+    }
+
+    if (forceRestart && this.player !== null) {
+      try {
+        this.player.destroy();
+      } catch {
+        // ignore destroy errors
+      }
+      this.player = null;
+    }
+
+    if (this.player === null) {
       const canvas = document.querySelector('#sample-img');
 
+      const wsProto = document.location.protocol === 'https:' ? 'wss' : 'ws';
       let source = !this.props.videoURL
-        ? `http://${document.location.hostname}:4042/`
-        : this.props.videoURL;
+        ? `${wsProto}://${document.location.hostname}:4042`
+        : this.props.videoURL.replace(/\/+$/, '');
       /* eslint-enable no-undef */
 
       source = `${source}/${this.props.videoHash}`;
@@ -828,7 +842,9 @@ export default class SampleImage extends React.Component {
         this.player.play();
       }
 
-      canvas.src = source;
+      if (canvas) {
+        canvas.src = source;
+      }
     }
   }
 
