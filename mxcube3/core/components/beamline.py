@@ -164,9 +164,13 @@ class Beamline(ComponentBase):
             "videoSizes": video_sizes,
             "videoHash": HWR.beamline.sample_view.camera.stream_hash,
             "videoURL": (
-                self.app.CONFIG.app.VIDEO_STREAM_URL
-                if fmt == "MPEG1"
-                else ""
+                ""
+                if (
+                    fmt != "MPEG1"
+                    or not self.app.CONFIG.app.VIDEO_STREAM_URL
+                    or self.app.CONFIG.app.VIDEO_STREAM_URL.rstrip("/") == "ws://localhost:8000/ws"
+                )
+                else self.app.CONFIG.app.VIDEO_STREAM_URL
             ),
         }
         beam_info_dict["position"] = [329, 246]
