@@ -204,29 +204,31 @@ export default (state = initialState, action) => {
       };
     }
     case 'SET_INITIAL_STATE': {
+      const camera = action.data.Camera || {};
+      const beamInfo = action.data.beamInfo || {};
       return {
         ...state,
-        width: action.data.Camera.imageWidth,
-        height: action.data.Camera.imageHeight,
-        videoFormat: action.data.Camera.format,
-        videoSizes: action.data.Camera.videoSizes,
-        sourceIsScalable: action.data.Camera.sourceIsScalable,
-        videoHash: action.data.Camera.videoHash,
-        videoURL: action.data.Camera.videoURL,
-        apertureList: action.data.beamInfo.apertureList,
-        currentAperture: action.data.beamInfo.currentAperture,
-        beamPosition: action.data.beamInfo.position,
-        beamShape: action.data.beamInfo.shape,
+        width: camera.imageWidth || state.width,
+        height: camera.imageHeight || state.height,
+        videoFormat: camera.format || state.videoFormat,
+        videoSizes: camera.videoSizes || state.videoSizes,
+        sourceIsScalable: camera.sourceIsScalable !== undefined ? camera.sourceIsScalable : state.sourceIsScalable,
+        videoHash: camera.videoHash || state.videoHash,
+        videoURL: camera.videoURL || state.videoURL,
+        apertureList: beamInfo.apertureList || state.apertureList,
+        currentAperture: beamInfo.currentAperture || state.currentAperture,
+        beamPosition: beamInfo.position || state.beamPosition,
+        beamShape: beamInfo.shape || state.beamShape,
         beamSize: {
-          x: action.data.beamInfo.size_x,
-          y: action.data.beamInfo.size_y,
+          x: beamInfo.size_x || state.beamSize.x,
+          y: beamInfo.size_y || state.beamSize.y,
         },
-        phaseList: action.data.phaseList,
-        currentPhase: action.data.currentPhase,
-        pixelsPerMm: action.data.Camera.pixelsPerMm,
-        sourceScale: action.data.Camera.scale,
+        phaseList: action.data.phaseList || state.phaseList,
+        currentPhase: action.data.currentPhase || state.currentPhase,
+        pixelsPerMm: camera.pixelsPerMm || state.pixelsPerMm,
+        sourceScale: camera.scale || state.sourceScale,
         state: 'READY', // new add
-        rexPosition:action.data.rexPosition || 'Unknown', // new add
+        rexPosition: action.data.rexPosition || 'Unknown', // new add
         rexPositionList: action.data.rexPositionList || initialState.rexPositionList, // new add
       };
     }
