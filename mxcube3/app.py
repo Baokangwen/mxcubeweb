@@ -266,7 +266,7 @@ class MXCUBEApplication:
 
         MXCUBEApplication.mxcubecore.init(MXCUBEApplication)
 
-        if cfg.app.USE_EXTERNAL_STREAMER:
+        if cfg.app.USE_EXTERNAL_STREAMER or cfg.app.VIDEO_FORMAT == "MPEG1":
             MXCUBEApplication.init_sample_video(cfg.app.VIDEO_FORMAT)
 
         MXCUBEApplication.init_logging(log_fpath, log_level, enabled_logger_list)
@@ -300,8 +300,13 @@ class MXCUBEApplication:
         Initializes video streaming
         :return: None
         """
+        if format != "MPEG1":
+            logging.getLogger("HWR").info(
+                "Video format is %s; skipping external MPEG1 streamer startup.", format
+            )
+            return
+
         try:
-            #HWR.beamline.sample_view.camera.start_streaming(format)
             HWR.beamline.sample_view.camera.start_streaming()
         except Exception as ex:
             msg = "Could not initialize video, error was: "
@@ -498,4 +503,14 @@ class MXCUBEApplication:
 
     @staticmethod
     def app_atexit():
+        try:
+            if (
+                hasattr(HWR, "beamline")
+                and getattr(HWR.beamline, "sample_view", None) is not None
+                and getattr(HWR.beamline.sample_view, "camera", None) is not None
+                and hasattr(HWR.beamline.sample_view.camera, "stop_streaming")
+            ):
+                HWR.beamline.sample_view.camera.stop_streaming()
+        except Exception:
+            pass
         MXCUBEApplication.save_settings()
