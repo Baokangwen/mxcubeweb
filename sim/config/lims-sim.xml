@@ -1,0 +1,4 @@
+<object class="ISPyBClientMockup">
+  <object hwrid="lims-rest-sim" role="lims_rest"/>
+  <loginType>user</loginType>
+</object>

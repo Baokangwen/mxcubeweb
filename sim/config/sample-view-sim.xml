@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<object class="mxcubecore.HardwareObjects.SampleView">
+  <object hwrid="/md_camera" role="camera"/>
+  <object hwrid="/diff-sampx-mockup" role="focus"/>
+  <object hwrid="/diff-zoom" role="zoom"/>
+  <object hwrid="/diff-phiy-mockup" role="frontlight"/>
+  <object hwrid="/diff-phiz-mockup" role="backlight"/>
+  <object hwrid="/diffractometer-sim" role="diffractometer"/>
+  <hide_grid_threshold>5</hide_grid_threshold>
+</object>

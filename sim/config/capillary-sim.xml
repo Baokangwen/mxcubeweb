@@ -1,0 +1,4 @@
+<device class="ShutterMockup">
+  <actuator_name>capillary</actuator_name>
+  <values>{"IN": "BEAM", "OUT": "OFF", "PARK": "PARK", "TRANSFER": "TRANSFER"}</values>
+</device>

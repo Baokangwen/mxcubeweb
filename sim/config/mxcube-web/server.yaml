@@ -1,0 +1,28 @@
+server:
+  SECRET_KEY: "ASECRETKEY-SIM"
+  SECURITY_PASSWORD_SALT: "ASALT-SIM"
+  SESSION_TYPE: "redis"
+  SESSION_KEY_PREFIX: "mxcube:sim:session:"
+  SESSION_PERMANENT: True
+  PERMANENT_SESSION_LIFETIME: 60
+  DEBUG: False
+  USER_DB_PATH: "/tmp/mxcube-sim-user.db"
+
+  ALLOWED_CORS_ORIGINS:
+    - "http://localhost:8082"
+    - "http://10.30.61.205:8082"
+    - "ws://localhost:8000"
+
+mxcube:
+  USE_EXTERNAL_STREAMER: False
+  VIDEO_FORMAT: JPEG
+  VIDEO_STREAM_URL: ""
+  mode: OSC
+
+  usermanager:
+    class: UserManager
+    inhouse_is_staff: True
+    users:
+      -
+        username: opid291
+        role: staff
