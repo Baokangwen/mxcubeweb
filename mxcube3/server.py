@@ -29,6 +29,8 @@ class Server:
     user_datastore = None
     db_session = None
     flask_socketio = None
+    port = 8081
+    pid_file = "/tmp/mxcube.pid"
 
     @staticmethod
     def exception_handler(e):
@@ -42,12 +44,12 @@ class Server:
         # of non zero exit code, so we dont kill the processes
         # when running the tests
         if not Server.flask.testing:
-            with open("/tmp/mxcube.pid", "r") as f:
+            with open(Server.pid_file, "r") as f:
                 pid_list = f.read().strip()
                 pid_list = pid_list.split(" ")
                 pid_list.reverse()
 
-            with open("/tmp/mxcube.pid", "w") as f:
+            with open(Server.pid_file, "w") as f:
                 f.write("")
 
             for pid in pid_list:
@@ -56,6 +58,13 @@ class Server:
     @staticmethod
     def init(cmdline_options, cfg, mxcube):
         t0 = time.time()
+
+        Server.port = int(getattr(cmdline_options, "port", 8081))
+        Server.pid_file = (
+            "/tmp/mxcube.pid"
+            if Server.port == 8081
+            else "/tmp/mxcube_%d.pid" % Server.port
+        )
 
         template_dir = os.path.join(os.path.dirname(__file__), "templates")
 
@@ -97,7 +106,7 @@ class Server:
         if not Server.flask.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
             atexit.register(Server.kill_processes)
 
-            with open("/tmp/mxcube.pid", "w") as f:
+            with open(Server.pid_file, "w") as f:
                 f.write(str(os.getpid()) + " ")
 
             # Make the valid_login_only decorator available on server object
@@ -195,4 +204,4 @@ class Server:
 
     @staticmethod
     def run():
-        Server.flask_socketio.run(Server.flask, host="0.0.0.0", port=8081)
+        Server.flask_socketio.run(Server.flask, host="0.0.0.0", port=Server.port)

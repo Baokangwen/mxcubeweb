@@ -84,6 +84,15 @@ def parse_args():
     )
 
     opt_parser.add_argument(
+        "-p",
+        "--port",
+        dest="port",
+        type=int,
+        help="HTTP / Socket.IO port (default: 8081, or MXCUBE_PORT env)",
+        default=int(os.environ.get("MXCUBE_PORT", "8081")),
+    )
+
+    opt_parser.add_argument(
         "-t",
         "--ra-timeout",
         action="store_true",
