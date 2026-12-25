@@ -69,7 +69,7 @@ _objects:
     - beamline_actions: beamline_actions.xml
     - workflow: bl19u/workflow.xml
     #- collect: mxcollect.xml #mockup use
-    - collect: mockup/collect-mockup.xml
+    - collect: collect-sim.xml
 #    -tset: test.xml # mockup use
     - xrf_spectrum: mockup/xrf-spectrum-mockup.xml
 #    - energy_scan: bl19u/energyscan.xml
