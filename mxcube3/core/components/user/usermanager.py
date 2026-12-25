@@ -376,6 +376,60 @@ class BaseUserManager(ComponentBase):
 class UserManager(BaseUserManager):
     def __init__(self, app, config):
         super().__init__(app, config)
+        self._reset_stale_active_users()
+
+    def _reset_stale_active_users(self):
+        """Clear leftover active/in_control flags in user DB on server startup."""
+        try:
+            user_datastore = self.app.server.user_datastore
+            changed = False
+            for _u in User.query.all():
+                if _u.active or _u.in_control:
+                    _u.active = False
+                    _u.in_control = False
+                    user_datastore.put(_u)
+                    changed = True
+            if changed:
+                user_datastore.commit()
+                logging.getLogger("MX3.HWR").info(
+                    "[LOGIN] Cleared stale active users from user DB on startup"
+                )
+        except Exception as ex:
+            logging.getLogger("MX3.HWR").warning(
+                "[LOGIN] Could not clear stale users on startup: %s", ex
+            )
+
+    def _is_queue_executing(self):
+        try:
+            return bool(HWR.beamline.queue_manager.is_executing())
+        except Exception:
+            return False
+
+    def _force_signout_previous_users(self, new_login_id):
+        """Sign out idle previous user(s) when a valid new user takes over."""
+        if self._is_queue_executing():
+            raise Exception(
+                "Another user is running a data collection queue. Please stop the queue before switching users."
+            )
+
+        if not current_user.is_anonymous:
+            logging.getLogger("MX3.HWR").info(
+                "[LOGIN] Auto signing out previous user %s for new login %s",
+                current_user.username,
+                new_login_id,
+            )
+            self.signout()
+
+        user_datastore = self.app.server.user_datastore
+        changed = False
+        for _u in User.query.all():
+            if _u.active or _u.in_control:
+                _u.active = False
+                _u.in_control = False
+                user_datastore.put(_u)
+                changed = True
+        if changed:
+            user_datastore.commit()
 
     def _login(self, login_id: str, password: str):
         login_res = self.app.lims.lims_login(login_id, password, create_session=False)
@@ -389,62 +443,36 @@ class UserManager(BaseUserManager):
             "inhouse": inhouse,
         }
 
-        active_users = self.active_logged_in_users()
-
-        if login_id in active_users:
-            if current_user.is_anonymous:
-                raise Exception(
-                    "Login rejected, you are already logged in somewhere else"
-                )
-            else:
-                if current_user.username == login_id:
-                    raise Exception("You are already logged in here")
-                else:
-                    raise Exception(
-                        "Login rejected, you are already logged in somewhere else\nand Another user is already logged in here"
-                    )
-
-        # Only allow in-house log-in from local host
-        # if inhouse and not (inhouse and is_local_host()):
-        #     raise Exception("In-house only allowed from localhost")
-
-        # Only allow other users to log-in if they are from the same proposal
-        if (
-            (not inhouse)
-            and active_users
-            and (login_id not in active_users)
-            and HWR.beamline.lims.loginType.lower() != "user"
-        ):
-            raise Exception("Another user is already logged in")
-
-        # Only allow if no one else is logged in here
-        if not current_user.is_anonymous:
-            if (
-                active_users
-                and current_user.username != login_id
-                and HWR.beamline.lims.loginType.lower() == "user"
-            ):
-                raise Exception("Another user is already logged in here")
-
-        # Only allow local login when remote is disabledf
+        # Only allow local login when remote is disabled
         if not self.app.ALLOW_REMOTE and not is_local_host():
             raise Exception("Remote access disabled")
 
-        # Only allow remote logins with existing sessions
-        # if self.app.lims.lims_valid_login(login_res) and is_local_host():
-        #     if not self.app.lims.lims_existing_session(login_res):
-        #         login_res = self.app.lims.create_lims_session(login_res)
-        
+        # Validate credentials BEFORE touching any existing session
+        if not info["valid"]:
+            logging.getLogger("MX3.HWR").info("Invalid login %s" % info)
+            raise Exception(str(info))
+
+        # Clean up inactive users first
+        self.update_active_users()
+        active_users = self.active_logged_in_users()
+
+        # If a previous user forgot to sign out (same browser or another browser),
+        # cleanly sign them out and hand over control as long as no queue is running.
+        if (not current_user.is_anonymous) or active_users:
+            self._force_signout_previous_users(login_id)
+
         if (self.app.lims.lims_valid_login(login_res) and not self.app.lims.lims_existing_session(login_res)):
-            login_res = self.app.lims.create_lims_session(login_res)       
+            login_res = self.app.lims.create_lims_session(login_res)
 
             msg = "[LOGIN] Valid login from local host (%s)" % str(info)
             logging.getLogger("MX3.HWR").info(msg)
         elif self.app.lims.lims_valid_login(
             login_res
         ) and self.app.lims.lims_existing_session(login_res):
-            msg = "[LOGIN] Valid remote login from %s with existing session (%s)"
-            msg += msg % (remote_addr(), str(info))
+            msg = "[LOGIN] Valid remote login from %s with existing session (%s)" % (
+                remote_addr(),
+                str(info),
+            )
             logging.getLogger("MX3.HWR").info(msg)
         else:
             logging.getLogger("MX3.HWR").info("Invalid login %s" % info)
