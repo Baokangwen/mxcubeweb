@@ -18,6 +18,11 @@ class SimFlexSampleChanger(FlexSampleChanger):
         # Ignore the hardcoded real hardware address in FlexSampleChanger.init().
         pass
 
+    def _do_getStatus(self):
+        # flex-server reports an LN2 warning string; normalize to Ready so the
+        # dual state+status readiness check in FlexSampleChanger passes.
+        return "Ready"
+
     def wait_centring_ready_when_load(self, puck_num, pin_num, task_id, timeout=None):
         # Real version waits for MD2.get_state() == "Ready"; DiffractometerMockup
         # reports HardwareObjectState.UNKNOWN. Wait on Flex state only.
