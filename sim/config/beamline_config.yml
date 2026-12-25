@@ -49,8 +49,8 @@ _objects:
     #- hutch_interlock: hutchtrigger.xml
 #    - sample_changer: sc.xml
 #    - sample_changer_maintenance: sc_maint.xml
-    - sample_changer: mockup/sample-changer-mockup.xml
-    - sample_changer_maintenance: mockup/web/sc_maint_mockup.xml
+    - sample_changer: sc-sim.xml
+    - sample_changer_maintenance: sc_maint-sim.xml
 #    - sample_changer: sc_mockup.xml
 #    - sample_changer_maintenance: sc_maint_mockup.xml
     - plate_manipulator: mockup/plate-manipulator-mockup.xml
