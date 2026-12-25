@@ -1,8 +1,10 @@
 <device class="MotorMockup">
   <actuator_name>detdist</actuator_name>
   <username>Detector distance</username>
-  <default_value>500</default_value>
-  <velocity>100</velocity>
+  <!-- BL19U1 dtox uses micrometres: 578000 um = 578 mm -->
+  <default_value>578000</default_value>
+  <velocity>100000</velocity>
   <tolerance>0.01</tolerance>
-  <default_limits>[0, 10000]</default_limits>
+  <!-- 0 tolerated for collect; 800000 um = 800 mm matches real dtox upper limit -->
+  <default_limits>[0, 800000]</default_limits>
 </device>
