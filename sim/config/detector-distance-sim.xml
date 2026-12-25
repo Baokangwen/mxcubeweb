@@ -5,6 +5,6 @@
   <default_value>578000</default_value>
   <velocity>100000</velocity>
   <tolerance>0.01</tolerance>
-  <!-- 0 tolerated for collect; 800000 um = 800 mm matches real dtox upper limit -->
-  <default_limits>[0, 800000]</default_limits>
+  <!-- 100 mm lower bound (matches real dtox range); 800000 um = 800 mm matches real dtox upper limit -->
+  <default_limits>[100000, 800000]</default_limits>
 </device>
