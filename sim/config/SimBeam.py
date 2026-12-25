@@ -11,7 +11,7 @@ class SimBeam(BeamMockup):
         info = self.get_beam_info_dict()
         shape = info.get("shape")
         shape = shape.value if hasattr(shape, "value") else shape
-        if shape not in ("ellipse", "rectangular"):
+        if shape != "ellipse":
             shape = "ellipse"
         size_x = info.get("size_x") or 0.05
         size_y = info.get("size_y") or 0.05
