@@ -234,26 +234,21 @@ class SampleChanger(ComponentBase):
                 )
                 logging.getLogger("user_level_log").info(msg)
                 print("sc.get_loaded_sample()", sc.get_loaded_sample())
-                if hasattr(sc, "wait_ready"):
-                 sc.wait_ready(timeout=120)
+                if hasattr(sc, "wait_idle"):
+                    sc.wait_idle(timeout=1800)
+                elif hasattr(sc, "wait_ready"):
+                    sc.wait_ready(timeout=1800)
                 if not sc.get_loaded_sample():
                     res = sc.load(sample["sampleID"], wait=True)
                 # 已经上样的样品与即将上样的样品不一样，需要exchange
                 elif sc.get_loaded_sample().get_address() != sample["location"]:
-                    # res = sc.load(sample["sampleID"], wait=True)
-
-                    # print("准备执行sc.load2")
-                    # exchange没有传参wait,不知道wait的作用
-                    # res = sc.exchange(sc.get_loaded_sample().get_address(),sample["sampleID"])
-                    res = sc.exchange(sample["sampleID"], wait=False)
-                    # 如果sc.load执行成功，res应该是<mxcubecore.HardwareObjects.abstract.sample_changer.Container.Pin object at 0x??????>
-                    # 如果失败就是None，none是在装饰器函数里返回的，例如if_running_sc
-                    # 如果第一上样失败后，第二次上样没反应，可能是上次上样失败没有执行，
-                    #                 self._selected_sample = -1
-                    #                 self._selected_basket = -1
+                    res = sc.exchange(sample["sampleID"], wait=True)
+                else:
+                    res = sc.get_loaded_sample()
                 print("the res after mount_sample_clean_up method has done sc.load() :", res)
                 if res is None:
-                    res = True
+                    loaded = sc.get_loaded_sample()
+                    res = bool(loaded and loaded.get_address() == sample["location"])
                 if (
                     res
                     and self.app.CENTRING_METHOD == queue_entry.CENTRING_METHOD.LOOP
@@ -546,7 +541,37 @@ def queue_mount_sample(view, data_model, centring_done_cb, async_result):
         logging.getLogger("user_level_log").info("Sample not loaded")
         raise queue_entry.QueueSkippEntryException("Sample not loaded", "")
     else:
-        signals.loaded_sample_changed(sample_mount_device.get_loaded_sample())
+        # 严格校验当前测角仪上的真实样品与队列目标样品一致，防止吹干/异常时对旧样品重复收集
+        loaded_sample = sample_mount_device.get_loaded_sample()
+        loaded_addr = loaded_sample.get_address() if loaded_sample else None
+        if loaded_addr != data_model.loc_str:
+            logging.getLogger("user_level_log").error(
+                f"[AutoMount] 样品地址不一致: 目标={data_model.loc_str}, 当前={loaded_addr}，跳过采集以防样品错位"
+            )
+            raise queue_entry.QueueSkippEntryException(
+                f"Mounted sample mismatch: expected {data_model.loc_str}, got {loaded_addr}",
+                "",
+            )
+        if hasattr(sample_mount_device, "_do_getMountedSamplePosition"):
+            real_pos = sample_mount_device._do_getMountedSamplePosition()
+            if (
+                isinstance(real_pos, (list, tuple))
+                and len(real_pos) >= 3
+                and (int(real_pos[1]), int(real_pos[2])) != (int(loc[0]), int(loc[1]))
+            ):
+                logging.getLogger("user_level_log").error(
+                    f"[AutoMount] 机械手实测在位样品 {real_pos} 与目标 {data_model.loc_str} 不一致，同步状态并跳过采集"
+                )
+                try:
+                    sample_mount_device.synchronize_with_flex()
+                except Exception:
+                    pass
+                raise queue_entry.QueueSkippEntryException(
+                    f"Physical mounted sample {real_pos} != target {data_model.loc_str}",
+                    "",
+                )
+
+        signals.loaded_sample_changed(loaded_sample)
         logging.getLogger("user_level_log").info("Sample loaded")
         if getattr(sample_mount_device, "__TYPE__", None) in (
             "Flex",
