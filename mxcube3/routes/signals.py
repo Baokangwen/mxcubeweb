@@ -366,17 +366,33 @@ def _auto_unload_last_sample():
     gevent.sleep(1.0)
     try:
         if getattr(HWR.beamline.queue_manager, "_running", False):
+            logging.getLogger("MX3.HWR").info("[AutoUnload] 队列仍在运行，跳过自动卸样")
             return
         if getattr(HWR.beamline.queue_manager, "_is_stopped", False):
+            logging.getLogger("MX3.HWR").info("[AutoUnload] 队列被手动/异常停止，跳过自动卸样")
             return
         if not mxcube.queue.get_auto_mount_sample():
+            logging.getLogger("MX3.HWR").info("[AutoUnload] AutoMount 未开启，跳过自动卸样")
             return
 
         sc = getattr(HWR.beamline, "sample_changer", None)
         if sc is None:
             return
 
+        # 卸样前先等待机械手彻底空闲，避免撞上 @if_running_sc 被静默跳过
+        if hasattr(sc, "wait_idle"):
+            sc.wait_idle(timeout=1800)
+        elif hasattr(sc, "wait_ready"):
+            sc.wait_ready(timeout=1800)
+
         loaded = sc.get_loaded_sample()
+        if loaded is None and hasattr(sc, "synchronize_with_flex"):
+            try:
+                sc.synchronize_with_flex()
+                loaded = sc.get_loaded_sample()
+            except Exception:
+                pass
+
         if loaded is None:
             logging.getLogger("MX3.HWR").info(
                 "[AutoUnload] 测角仪上无已加载样品，跳过自动卸样"
@@ -398,13 +414,13 @@ def _auto_unload_last_sample():
         if sc_comp is not None and hasattr(sc_comp, "unmount_current"):
             sc_comp.unmount_current()
         else:
-            sc.unload(location, wait=False)
+            sc.unload(location, wait=True)
     except Exception:
         logging.getLogger("MX3.HWR").exception("[AutoUnload] 自动卸样执行失败")
 
 
 def queue_execution_stopped_cleanup(entry=None, queue_state=None):
-    mxcube._auto_unload_on_finish = False
+    mxcube.queue._auto_unload_on_finish = False
     queue_execution_finished(entry, queue_state=queue_state)
 
 
@@ -420,13 +436,19 @@ def queue_execution_finished(entry, queue_state=None):
 
     server.emit("queue", msg, namespace="/hwr")
 
-    should_auto_unload = getattr(mxcube, "_auto_unload_on_finish", False)
-    mxcube._auto_unload_on_finish = False
-    if (
-        should_auto_unload
-        and mxcube.queue.get_auto_mount_sample()
-        and not getattr(HWR.beamline.queue_manager, "_is_stopped", False)
-    ):
+    should_auto_unload = getattr(mxcube.queue, "_auto_unload_on_finish", False)
+    mxcube.queue._auto_unload_on_finish = False
+    auto_mount = mxcube.queue.get_auto_mount_sample()
+    is_stopped = getattr(HWR.beamline.queue_manager, "_is_stopped", False)
+
+    logging.getLogger("MX3.HWR").info(
+        "[AutoUnload] queue_execution_finished check: should=%s, auto_mount=%s, is_stopped=%s",
+        should_auto_unload,
+        auto_mount,
+        is_stopped,
+    )
+
+    if should_auto_unload and auto_mount and not is_stopped:
         gevent.spawn(_auto_unload_last_sample)
 
 
