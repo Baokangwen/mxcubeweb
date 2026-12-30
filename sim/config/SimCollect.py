@@ -4,9 +4,8 @@ from mxcubecore.HardwareObjects.mockup.CollectMockup import CollectMockup
 
 
 class SimCollect(CollectMockup):
-    """CollectMockup calls trigger_auto_processing and _store_image_in_lims with
-    BL19U1-style signatures that its own base class does not implement.
-    Bridge those two hooks for the simulation (ISPyBClientMockup is a no-op)."""
+    """CollectMockup calls several BL19U1-style hooks that its own base class
+    does not define. Bridge them for the simulation (mockup LIMS is a no-op)."""
 
     def trigger_auto_processing(self, process_event, params_dict, frame_number):
         logging.getLogger("HWR").debug(
@@ -20,3 +19,6 @@ class SimCollect(CollectMockup):
             "[SIM] _store_image_in_lims(frame=%s) skipped", frame_number
         )
         return 1
+
+    def _update_data_collection_in_lims(self):
+        logging.getLogger("HWR").debug("[SIM] _update_data_collection_in_lims skipped")
